@@ -3,6 +3,10 @@ import type { LoadProgressInfo, TimeMode, TimePreset } from '../types/room';
 
 const MB_DIVISOR = 1024 * 1024;
 
+export function detectMobileMode(): boolean {
+  return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
+}
+
 function formatLocalClock(date: Date): string {
   const time = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
@@ -37,22 +41,47 @@ export class HudManager {
 
   private readonly crosshairWrap = this.requireEl<HTMLElement>('crosshair-wrap');
   private readonly crosshairDot = this.requireEl<HTMLElement>('crosshair-dot');
-  private readonly crosshairLabel = this.requireEl<HTMLElement>('crosshair-label');
+  private readonly crosshairLabel = this.requireEl<HTMLButtonElement>('crosshair-label');
   private readonly timeStatus = this.requireEl<HTMLElement>('time-status');
   private readonly timePills = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-time-mode]'));
   private readonly toastBanner = this.requireEl<HTMLElement>('toast-banner');
 
+  public readonly mobileJoystick = this.requireEl<HTMLElement>('mobile-joystick');
+  public readonly joystickKnob = this.requireEl<HTMLElement>('joystick-knob');
+
   private toastTimerId: number | null = null;
   private hasStartedOnce = false;
+  private mobileMode = false;
+
+  constructor() {
+    this.syncMobileMode(detectMobileMode());
+  }
+
+  public isMobileMode(): boolean {
+    return this.mobileMode;
+  }
+
+  public syncMobileMode(isMobile: boolean): void {
+    this.mobileMode = isMobile;
+    document.body.classList.toggle('is-mobile', isMobile);
+    if (!this.hasStartedOnce) {
+      this.refreshHintText(false);
+    }
+  }
 
   public bindActions(handlers: {
     onStartTour: () => void;
     onResetPosition: () => void;
     onSelectTimeMode: (mode: TimeMode) => void;
+    onTapPromptLabel: () => void;
   }): void {
     this.btnStartTour.addEventListener('click', handlers.onStartTour);
     this.btnOverlayReset.addEventListener('click', handlers.onResetPosition);
     this.btnResetPos.addEventListener('click', handlers.onResetPosition);
+    this.crosshairLabel.addEventListener('click', (event) => {
+      event.stopPropagation();
+      handlers.onTapPromptLabel();
+    });
 
     for (const pill of this.timePills) {
       pill.addEventListener('click', () => {
@@ -101,8 +130,8 @@ export class HudManager {
     this.btnStartTour.textContent = 'Load Failed';
   }
 
-  public setPointerLocked(locked: boolean): void {
-    if (locked) {
+  public setTourActive(active: boolean): void {
+    if (active) {
       this.hasStartedOnce = true;
       this.startOverlay.classList.add('is-hidden');
       this.crosshairWrap.classList.remove('is-hidden');
@@ -119,15 +148,7 @@ export class HudManager {
         'Cursor unlocked. Switch sky atmosphere presets in the top-right corner, reset your position, or resume exploring.';
       this.loadingBlock.classList.add('is-hidden');
       this.btnStartTour.textContent = 'Resume Tour';
-      const escBadge = document.createElement('kbd');
-      escBadge.textContent = 'ESC';
-      this.overlayHint.replaceChildren(
-        'Click ',
-        Object.assign(document.createElement('strong'), { textContent: 'Resume Tour' }),
-        ' to lock your cursor again. Press ',
-        escBadge,
-        ' anytime to pause navigation.'
-      );
+      this.refreshHintText(true);
       this.btnOverlayReset.classList.remove('is-hidden');
     }
 
@@ -173,6 +194,35 @@ export class HudManager {
       this.toastBanner.classList.add('is-hidden');
       this.toastTimerId = null;
     }, 2600);
+  }
+
+  private refreshHintText(isPaused: boolean): void {
+    if (this.mobileMode) {
+      this.overlayHint.textContent =
+        'Use the left analog stick to move, drag the screen to look around, and tap doors or switches to interact.';
+      return;
+    }
+
+    const escBadge = document.createElement('kbd');
+    escBadge.textContent = 'ESC';
+
+    if (isPaused) {
+      this.overlayHint.replaceChildren(
+        'Click ',
+        Object.assign(document.createElement('strong'), { textContent: 'Resume Tour' }),
+        ' to lock your cursor again. Press ',
+        escBadge,
+        ' anytime to pause navigation.'
+      );
+    } else {
+      this.overlayHint.replaceChildren(
+        'Click ',
+        Object.assign(document.createElement('strong'), { textContent: 'Start Tour' }),
+        ' to lock your cursor and walk around. Press ',
+        escBadge,
+        ' anytime to change sky mode or reset position.'
+      );
+    }
   }
 
   private requireEl<T extends HTMLElement>(id: string): T {

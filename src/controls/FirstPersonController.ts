@@ -4,6 +4,8 @@ import type { CollisionSystem } from './CollisionSystem';
 
 const WALK_SPEED = 2.65; // m/s nyaman untuk skala interior kamar
 const ACCEL_DAMPING = 12.0;
+const TOUCH_LOOK_SENSITIVITY = 0.0042;
+const MAX_PITCH = 1.35;
 
 // Posisi awal di sebelah pintu masuk kamar (Body8) dan saklar lampu di ruang penghubung
 const SPAWN_POSITION = new THREE.Vector3(1.65, 0.226 + 1.6, -0.35);
@@ -23,10 +25,12 @@ export class FirstPersonController {
   };
 
   private readonly velocity = new THREE.Vector2(0, 0); // x: strafe, y: forward
+  private readonly analogInput = new THREE.Vector2(0, 0); // x: right, y: forward
   private readonly forwardVec = new THREE.Vector3();
   private readonly rightVec = new THREE.Vector3();
   private readonly upVec = new THREE.Vector3(0, 1, 0);
 
+  private mobileTourActive = false;
   private onLockChangeCb?: (locked: boolean) => void;
   private onLockErrorCb?: () => void;
 
@@ -69,6 +73,38 @@ export class FirstPersonController {
     return this.controls.isLocked;
   }
 
+  public isTourActive(): boolean {
+    return this.controls.isLocked || this.mobileTourActive;
+  }
+
+  public startMobileTour(): void {
+    this.mobileTourActive = true;
+    this.onLockChangeCb?.(true);
+  }
+
+  public stopMobileTour(): void {
+    this.mobileTourActive = false;
+    this.clearMovementKeys();
+    this.onLockChangeCb?.(false);
+  }
+
+  public setAnalogInput(right: number, forward: number): void {
+    this.analogInput.set(
+      THREE.MathUtils.clamp(right, -1, 1),
+      THREE.MathUtils.clamp(forward, -1, 1)
+    );
+  }
+
+  public rotateByTouch(deltaX: number, deltaY: number): void {
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y -= deltaX * TOUCH_LOOK_SENSITIVITY;
+    this.camera.rotation.x = THREE.MathUtils.clamp(
+      this.camera.rotation.x - deltaY * TOUCH_LOOK_SENSITIVITY,
+      -MAX_PITCH,
+      MAX_PITCH
+    );
+  }
+
   public lock(): void {
     try {
       const maybePromise = this.controls.lock() as unknown;
@@ -90,15 +126,19 @@ export class FirstPersonController {
   }
 
   public update(delta: number): void {
-    if (!this.controls.isLocked) return;
+    if (!this.isTourActive()) return;
 
     const dt = Math.min(delta, 0.05);
-    const inputForward = (this.keys.forward ? 1 : 0) - (this.keys.backward ? 1 : 0);
-    const inputRight = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
+    const keyForward = (this.keys.forward ? 1 : 0) - (this.keys.backward ? 1 : 0);
+    const keyRight = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
 
-    const inputLen = Math.hypot(inputRight, inputForward);
-    const normRight = inputLen > 0 ? inputRight / inputLen : 0;
-    const normForward = inputLen > 0 ? inputForward / inputLen : 0;
+    const rawForward = THREE.MathUtils.clamp(keyForward + this.analogInput.y, -1, 1);
+    const rawRight = THREE.MathUtils.clamp(keyRight + this.analogInput.x, -1, 1);
+
+    const inputLen = Math.hypot(rawRight, rawForward);
+    const normScale = inputLen > 1 ? 1 / inputLen : 1;
+    const normRight = rawRight * normScale;
+    const normForward = rawForward * normScale;
 
     const blend = 1 - Math.exp(-ACCEL_DAMPING * dt);
     this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, normRight * WALK_SPEED, blend);
@@ -139,6 +179,7 @@ export class FirstPersonController {
     this.keys.backward = false;
     this.keys.left = false;
     this.keys.right = false;
+    this.analogInput.set(0, 0);
     this.velocity.set(0, 0);
   };
 

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -23,10 +23,10 @@
       <!-- Interactive Crosshair & Context Label -->
       <div id="crosshair-wrap" class="is-hidden" aria-live="polite">
         <div id="crosshair-dot" class="crosshair-dot"></div>
-        <div id="crosshair-label" class="crosshair-label is-hidden"></div>
+        <button id="crosshair-label" type="button" class="crosshair-label is-hidden"></button>
       </div>
 
-      <!-- Time & 360° Sky Widget (Top Right) -->
+      <!-- Time & 360° Sky Widget (Top Right / Top Bar on Mobile) -->
       <aside id="time-widget" class="glass-panel time-widget" aria-label="Time of day and sky atmosphere controls">
         <div class="time-widget-header">
           <span class="time-widget-title">Sky Atmosphere</span>
@@ -41,7 +41,7 @@
         </div>
       </aside>
 
-      <!-- Minimal Controls HUD (Bottom Left) -->
+      <!-- Minimal Controls HUD (Bottom Left Desktop / Bottom Right Reset Only on Mobile) -->
       <aside id="controls-hud" class="glass-panel controls-hud" aria-label="Navigation controls">
         <div class="controls-list">
           <span><kbd>WASD</kbd> <kbd>Arrows</kbd> Move</span>
@@ -54,6 +54,12 @@
           Reset Position <kbd>R</kbd>
         </button>
       </aside>
+
+      <!-- Mobile Virtual Analog Stick (Bottom Left, Mobile/Touch Only) -->
+      <div id="mobile-joystick" class="glass-panel mobile-joystick is-hidden" aria-label="Movement analog stick">
+        <div class="joystick-ring"></div>
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
 
       <!-- Status Toast Banner -->
       <div id="toast-banner" class="glass-panel toast-banner is-hidden" role="status" aria-live="polite"></div>

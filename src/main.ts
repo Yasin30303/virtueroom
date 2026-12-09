@@ -2,6 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { CollisionSystem } from './controls/CollisionSystem';
 import { FirstPersonController } from './controls/FirstPersonController';
+import { MobileTouchController } from './controls/MobileTouchController';
 import { EnvironmentManager } from './core/EnvironmentManager';
 import { createRenderer } from './core/RendererSetup';
 import { loadRoomModel } from './core/SceneLoader';
@@ -9,7 +10,7 @@ import { DoorAnimator } from './interactions/DoorAnimator';
 import { InteractionManager } from './interactions/InteractionManager';
 import { LightSwitchController } from './interactions/LightSwitchController';
 import type { TimeMode } from './types/room';
-import { HudManager } from './ui/HudManager';
+import { detectMobileMode, HudManager } from './ui/HudManager';
 
 const TIME_SHORTCUTS: Record<string, TimeMode> = {
   Digit1: 'auto',
@@ -22,7 +23,7 @@ const TIME_SHORTCUTS: Record<string, TimeMode> = {
 async function bootstrap(): Promise<void> {
   const viewport = document.getElementById('viewport');
   if (!viewport) {
-    throw new Error('Elemen #viewport tidak ditemukan.');
+    throw new Error('Element #viewport was not found.');
   }
 
   const hud = new HudManager();
@@ -36,9 +37,32 @@ async function bootstrap(): Promise<void> {
     120
   );
 
+  let fppController: FirstPersonController | null = null;
+  let mobileTouch: MobileTouchController | null = null;
+  let mixer: THREE.AnimationMixer | null = null;
+  let switchController: LightSwitchController | null = null;
+  let interactionManager: InteractionManager | null = null;
+
+  const syncResponsiveMode = () => {
+    const isMobile = detectMobileMode();
+    hud.syncMobileMode(isMobile);
+    interactionManager?.setTouchMode(isMobile);
+
+    if (fppController && mobileTouch) {
+      if (isMobile && fppController.isLocked()) {
+        document.exitPointerLock?.();
+      }
+      if (!isMobile && !fppController.isLocked() && fppController.isTourActive()) {
+        fppController.stopMobileTour();
+      }
+      mobileTouch.setActive(isMobile && fppController.isTourActive());
+    }
+  };
+
   const onResize = () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    syncResponsiveMode();
   };
   window.addEventListener('resize', onResize);
 
@@ -48,11 +72,6 @@ async function bootstrap(): Promise<void> {
     hud.updateTimeWidget(mode, preset);
   });
 
-  let fppController: FirstPersonController | null = null;
-  let mixer: THREE.AnimationMixer | null = null;
-  let switchController: LightSwitchController | null = null;
-  let interactionManager: InteractionManager | null = null;
-
   const selectTimeMode = (mode: TimeMode) => {
     void envManager.setMode(mode).catch(() => {
       hud.showToast('Failed to load HDRI sky environment.');
@@ -61,13 +80,22 @@ async function bootstrap(): Promise<void> {
 
   hud.bindActions({
     onStartTour: () => {
-      fppController?.lock();
+      if (!fppController) return;
+      if (hud.isMobileMode()) {
+        fppController.startMobileTour();
+        mobileTouch?.setActive(true);
+      } else {
+        fppController.lock();
+      }
     },
     onResetPosition: () => {
       fppController?.resetPosition();
       hud.showToast('Position reset to start.');
     },
     onSelectTimeMode: selectTimeMode,
+    onTapPromptLabel: () => {
+      interactionManager?.triggerActiveInteraction();
+    },
   });
 
   try {
@@ -103,21 +131,44 @@ async function bootstrap(): Promise<void> {
     fppController = new FirstPersonController(camera, renderer.domElement, collision);
     scene.add(fppController.controls.object);
 
-    fppController.onLockChange((locked) => {
-      hud.setPointerLocked(locked);
-    });
-    fppController.onLockError(() => {
-      hud.showToast('Please wait a moment before locking the cursor again.');
-    });
-
     interactionManager = new InteractionManager(camera, assets, [
       doorAnimator.getInteractable('door-inner'),
       doorAnimator.getInteractable('door-outer'),
       switchController.getInteractable('switch-inner'),
       switchController.getInteractable('switch-outer'),
     ]);
+    interactionManager.setTouchMode(hud.isMobileMode());
     interactionManager.onTargetChange((prompt) => {
       hud.setInteractionPrompt(prompt);
+    });
+
+    mobileTouch = new MobileTouchController({
+      joystickEl: hud.mobileJoystick,
+      knobEl: hud.joystickKnob,
+      lookSurface: renderer.domElement,
+      onMoveAxis: (right, forward) => {
+        fppController?.setAnalogInput(right, forward);
+      },
+      onLookDelta: (dx, dy) => {
+        fppController?.rotateByTouch(dx, dy);
+      },
+      onTap: (clientX, clientY) => {
+        if (!interactionManager) return;
+        const hitCenter = interactionManager.triggerActiveInteraction();
+        if (!hitCenter) {
+          interactionManager.triggerAtClientPoint(clientX, clientY, renderer.domElement);
+        }
+      },
+    });
+
+    fppController.onLockChange((active) => {
+      hud.setTourActive(active);
+      if (mobileTouch) {
+        mobileTouch.setActive(active && hud.isMobileMode());
+      }
+    });
+    fppController.onLockError(() => {
+      hud.showToast('Please wait a moment before locking the cursor again.');
     });
 
     hud.setReady();
@@ -156,7 +207,7 @@ async function bootstrap(): Promise<void> {
 
     mixer?.update(delta);
     fppController?.update(delta);
-    interactionManager?.update(fppController?.isLocked() ?? false);
+    interactionManager?.update(fppController?.isTourActive() ?? false);
     switchController?.update(delta);
     envManager.update(delta);
 
@@ -167,6 +218,7 @@ async function bootstrap(): Promise<void> {
     window.removeEventListener('resize', onResize);
     window.removeEventListener('mousedown', onMouseDown);
     window.removeEventListener('keydown', onKeyDown);
+    mobileTouch?.dispose();
     fppController?.dispose();
     envManager.dispose();
     disposeRenderer();
