@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2309090B'/%3E%3Cpath d='M16 6 6 14v12h7v-7h6v7h7V14z' fill='%23FAFAFA'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
+    <title>3D Virtual Room Tour</title>
+  </head>
+  <body>
+    <main id="app">
+      <div id="viewport" aria-label="3D Virtual Room Tour Viewport"></div>
+
+      <!-- Interactive Crosshair & Context Label -->
+      <div id="crosshair-wrap" class="is-hidden" aria-live="polite">
+        <div id="crosshair-dot" class="crosshair-dot"></div>
+        <div id="crosshair-label" class="crosshair-label is-hidden"></div>
+      </div>
+
+      <!-- Time & 360° Sky Widget (Top Right) -->
+      <aside id="time-widget" class="glass-panel time-widget" aria-label="Time of day and sky atmosphere controls">
+        <div class="time-widget-header">
+          <span class="time-widget-title">Sky Atmosphere</span>
+          <span id="time-status" class="time-status">Auto</span>
+        </div>
+        <div class="time-pills" role="group" aria-label="Select time preset">
+          <button type="button" class="time-pill is-active" data-time-mode="auto" aria-pressed="true">Auto</button>
+          <button type="button" class="time-pill" data-time-mode="pagi" aria-pressed="false">Morning</button>
+          <button type="button" class="time-pill" data-time-mode="siang" aria-pressed="false">Noon</button>
+          <button type="button" class="time-pill" data-time-mode="sore" aria-pressed="false">Dusk</button>
+          <button type="button" class="time-pill" data-time-mode="malam" aria-pressed="false">Night</button>
+        </div>
+      </aside>
+
+      <!-- Minimal Controls HUD (Bottom Left) -->
+      <aside id="controls-hud" class="glass-panel controls-hud" aria-label="Navigation controls">
+        <div class="controls-list">
+          <span><kbd>WASD</kbd> <kbd>Arrows</kbd> Move</span>
+          <span><kbd>Mouse</kbd> Look</span>
+          <span><kbd>Click</kbd> Interact</span>
+          <span><kbd>ESC</kbd> Cursor</span>
+          <span><kbd>1</kbd>–<kbd>5</kbd> Sky</span>
+        </div>
+        <button id="btn-reset-pos" type="button" class="btn-secondary" title="Reset to starting position (R)">
+          Reset Position <kbd>R</kbd>
+        </button>
+      </aside>
+
+      <!-- Status Toast Banner -->
+      <div id="toast-banner" class="glass-panel toast-banner is-hidden" role="status" aria-live="polite"></div>
+
+      <!-- Start, Loading & Pause Modal -->
+      <section id="start-overlay" class="start-overlay" aria-modal="true" role="dialog" aria-labelledby="overlay-title">
+        <div class="glass-panel overlay-card">
+          <p id="overlay-kicker" class="overlay-kicker">3D Virtual Tour · First-Person View</p>
+          <h1 id="overlay-title" class="overlay-title">Virtual Room Explorer</h1>
+          <p id="overlay-desc" class="overlay-desc">
+            Step through the doors, toggle interior lights, and observe real-time 360° sky lighting from morning to night.
+          </p>
+
+          <div id="loading-block" class="loading-block">
+            <div class="loading-meta">
+              <span id="loading-status">Preparing 3D room...</span>
+              <span id="loading-percent" class="loading-percent">0%</span>
+            </div>
+            <div class="loading-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-progressbar">
+              <div id="loading-fill" class="loading-fill"></div>
+            </div>
+          </div>
+
+          <div class="overlay-actions">
+            <button id="btn-start-tour" type="button" class="btn-primary" disabled>
+              Loading Model...
+            </button>
+            <button id="btn-overlay-reset" type="button" class="btn-secondary is-hidden">
+              Reset Position
+            </button>
+          </div>
+
+          <p id="overlay-hint" class="overlay-hint">
+            Click <strong>Start Tour</strong> to lock your cursor and walk around. Press <kbd>ESC</kbd> anytime to change sky mode or reset position.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
